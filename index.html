@@ -132,6 +132,35 @@
   .rem-h{font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px}
   .rem-li{display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:13.5px;border-top:1px dashed var(--line)}
   .rem-li:first-of-type{border-top:none;margin-top:6px}
+  /* ★ b91 營運分析：報表表格 + AI 解讀卡片 */
+  .rpt-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:2px -2px}
+  .rpt{width:100%;border-collapse:collapse;font-size:13px}
+  .rpt th{font-size:11.5px;color:var(--ink-soft);font-weight:700;text-align:left;padding:6px 7px;border-bottom:2px solid var(--line);white-space:nowrap}
+  .rpt td{padding:7px 7px;border-top:1px solid var(--line);vertical-align:top;line-height:1.45}
+  .rpt tbody tr:nth-child(even) td{background:rgba(0,0,0,.025)}
+  .rpt .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+  .rpt .sub{display:block;font-size:11px;color:var(--ink-soft);font-weight:400;margin-top:1px}
+  .rpt-kv td:first-child{color:var(--ink-soft)} .rpt-kv td{border-top:1px dashed var(--line)} .rpt-kv tr:first-child td{border-top:none}
+  .rpt .tag,.tag{display:inline-block;font-size:11px;font-weight:800;padding:1px 8px;border-radius:999px;white-space:nowrap}
+  .tag-warn{background:var(--warn-soft);color:var(--warn)} .tag-bad{background:var(--bad-soft);color:var(--bad)} .tag-ok{background:var(--ok-soft);color:var(--ok)}
+  .rpt-empty{font-size:13px;color:var(--ink-soft);padding:8px 2px}
+  .rpt-sub{font-size:11.5px;color:var(--ink-soft);font-weight:700;padding:10px 2px 4px}
+  .rpt-ok{padding:8px 2px;font-size:13px;color:var(--ok);font-weight:700}
+  .rpt-note{font-size:12px;line-height:1.7;border-radius:8px;padding:8px 10px;margin:4px 0 8px;background:var(--brand-soft);color:var(--brand-dark)}
+  .rpt-note.warn{background:var(--warn-soft);color:#b5680f}
+  .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+  .kpi>div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 6px;text-align:center;box-shadow:var(--shadow)}
+  .kpi .v{font-size:22px;font-weight:800;line-height:1.1} .kpi .l{font-size:11.5px;color:var(--ink-soft);margin-top:4px}
+  .ai-wrap{margin-top:12px}
+  .ai-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 8px;font-weight:800;font-size:16px}
+  .ai-h .meta{font-size:11.5px;color:var(--ink-soft);font-weight:400}
+  .ai-sec{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:10px;padding:10px 14px;margin-bottom:10px;box-shadow:var(--shadow)}
+  .ai-sec h4{margin:0 0 6px;font-size:14.5px}
+  .ai-sec ul{margin:0;padding-left:18px;line-height:1.7;font-size:13.5px} .ai-sec li{margin:3px 0}
+  .ai-sec .ai-p{margin:0 0 6px;font-size:13.5px;line-height:1.7}
+  .pri{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;margin-right:5px;vertical-align:1px}
+  .pri-bad{background:var(--bad-soft);color:var(--bad)} .pri-warn{background:var(--warn-soft);color:var(--warn)} .pri-ok{background:var(--ok-soft);color:var(--ok)} .pri-info{background:var(--brand-soft);color:var(--brand-dark)}
+  .ai-raw{white-space:pre-wrap;line-height:1.8;font-size:14px;padding:12px 14px}
   .pill-bad{background:var(--bad-soft);color:var(--bad);font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
   .pill-ok{background:var(--ok-soft);color:var(--ok);font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
   .pill-warn{background:var(--warn-soft);color:var(--warn);font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
@@ -1131,7 +1160,7 @@ async function loadBundle(spec,opts){
 }
 
 const EXPECT_API_VER='2026-10-10-v37';   // 後端應有的版本（?diag=1 可查）
-const APP_VER='2026-11-27-b90';
+const APP_VER='2026-11-30-b91';
 
 const CAISHI_LEAD_IDS = [];   // 預設財管組長（留空即可，正式由 HN 在 App 內設定）
 const CAISHI_IDS      = [];   // 預設財管組負責人（同上）
@@ -4130,8 +4159,9 @@ function openAdminHub(){
   });
 }
 function renderAdminHub(){
+  /* ★ b91：icoSplit 用 Array.from 切，📊👤📍 這類雙字元 emoji 才不會被切成一半變 � */
   const g=(title,items)=>`<div class="cat">
-    <div class="cat-h"><span class="cat-ic" style="background:#0f7a861f;color:#0f7a86">${title[0]}</span>${title.slice(1)}</div>
+    <div class="cat-h"><span class="cat-ic" style="background:#0f7a861f;color:#0f7a86">${icoSplit(title)[0]}</span>${icoSplit(title)[1]}</div>
     <div class="card" style="padding:8px 12px">${items.join('')}</div></div>`;
   const b=(label,fn,note)=>`<button class="btn btn-ghost btn-block" style="margin:6px 0;text-align:left" onclick="${fn}">${label}${note?`<span style="float:right;color:var(--warn);font-weight:800">${note}</span>`:''}</button>`;
   const secs=[];
@@ -5445,113 +5475,151 @@ function openAnalytics(){ state.screen='analytics'; state.aiText=''; render();
   loadBundle([['rollcall_log',30],['rollcall_issue',90],['owed'],
     ['fridge_temp',30],['o2_check',30]])
     .then(function(){ if(state.screen==='analytics')render(); }); }
+function icoSplit(t){const a=Array.from(String(t||''));return [a[0]||'',a.slice(1).join('').replace(/^\s+/,'')];}
 function renderAnalytics(){
   const A=analytics();
-  const top=(obj,n,fmt)=>{
-    const ks=Object.keys(obj).sort((a,b)=>(obj[b].n||obj[b])-(obj[a].n||obj[a])).slice(0,n);
-    if(!ks.length)return '<div style="font-size:13px;color:var(--ink-soft);padding:8px 2px">尚無資料</div>';
-    return ks.map(k=>fmt(k,obj[k])).join('');
-  };
-  const li=(l,r)=>`<div class="rem-li"><span>${l}</span><span style="font-weight:800">${r}</span></div>`;
-  const card=(t,body)=>`<div class="cat"><div class="cat-h"><span class="cat-ic" style="background:#0f7a861f;color:#0f7a86">${t[0]}</span>${t.slice(1)}</div>
-    <div class="card" style="padding:6px 12px">${body}</div></div>`;
+  const n0=v=>(v==null||v==='')?'—':v;
+  /* ★ b91：營運分析改成報表／表格。每個區塊一張 <table class="rpt">，
+     欄位對齊、數字靠右、斑馬紋；手機上整張表可左右滑。 */
+  const tbl=(cols,rows,empty)=>rows.length
+    ? `<div class="rpt-wrap"><table class="rpt"><thead><tr>${cols.map(c=>`<th${c.num?' class="num"':''}>${c.h}</th>`).join('')}</tr></thead><tbody>`
+      + rows.map(r=>`<tr>${r.map((v,i)=>`<td${cols[i].num?' class="num"':''}>${v}</td>`).join('')}</tr>`).join('')
+      + `</tbody></table></div>`
+    : `<div class="rpt-empty">${empty||'尚無資料'}</div>`;
+  const kv=rows=>`<div class="rpt-wrap"><table class="rpt rpt-kv"><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td class="num">${r[1]}</td></tr>`).join('')}</tbody></table></div>`;
+  const sub=t=>t?`<span class="sub">${t}</span>`:'';
+  const tag=(cls,t)=>`<span class="tag ${cls}">${t}</span>`;
+  const card=(t,body,note)=>`<div class="cat"><div class="cat-h"><span class="cat-ic" style="background:#0f7a861f;color:#0f7a86">${icoSplit(t)[0]}</span>${icoSplit(t)[1]}</div>
+    <div class="card" style="padding:8px 12px 10px">${note||''}${body}</div></div>`;
+  const okWarn=(v,good)=>`<span style="color:${good?'inherit':'var(--warn)'};font-weight:800">${v}</span>`;
 
-  /* ⏱ 點班耗時：程式算得出來的就不要交給 AI。
-     每一列顯示「中位數、每項幾秒、次數」，偏慢／過快直接標出來。 */
-  const spd=A.timedN
+  /* ⏱ 點班耗時 */
+  const spdNote=A.timedN
     ? (A.watch.length
-        ? '<div style="font-size:12px;line-height:1.7;background:#fff4e6;color:#b5680f;'
-          +'border-radius:8px;padding:8px 10px;margin:6px 0 4px">值得追蹤 '+A.watch.length+' 張：'
-          + A.watch.map(x=>esc(x.name)+(x.slow?'（偏慢）':'（過快）')).join('、')
-          +'<br>全站中位數 '+fmtDur(A.speedMed)+'　⏱偏慢＝中位數超過全站兩倍　⚡過快＝每項不到 2 秒</div>'
-        : '<div style="font-size:12px;color:var(--ink-soft);padding:6px 2px">'
-          +'全站中位數 '+fmtDur(A.speedMed)+'，目前沒有明顯偏慢或過快的點班表。</div>')
-      + A.speed.slice(0,10).map(function(x){
-          const tag=x.slow?'<span style="color:var(--warn);font-weight:800">⏱ 偏慢</span> '
-                  :(x.fast?'<span style="color:var(--bad);font-weight:800">⚡ 過快</span> ':'');
-          return li(tag+esc(x.name)
-            +`<div style="font-size:11.5px;color:var(--ink-soft)">${x.n} 次 · ${x.items||'?'} 項 · 每項約 ${x.perItem||'?'} 秒 · 最快 ${fmtDur(x.min)} / 最慢 ${fmtDur(x.max)}</div>`,
-            fmtDur(x.med));
-        }).join('')
-    : '<div style="font-size:13px;color:var(--ink-soft);padding:8px 2px">'
-      +'近 30 天還沒有存到耗時的紀錄。<br>「耗時秒」是後端 v13 起才寫的，'
-      +'之前點的班、或用沒重新整理的舊頁面送出的班，沒有這個數字。</div>';
+        ? `<div class="rpt-note warn">值得追蹤 ${A.watch.length} 張：${A.watch.map(x=>esc(x.name)+(x.slow?'（偏慢）':'（過快）')).join('、')}
+           <br>全站中位數 ${fmtDur(A.speedMed)}　⏱偏慢＝中位數超過全站兩倍　⚡過快＝每項不到 2 秒</div>`
+        : `<div class="rpt-note">全站中位數 ${fmtDur(A.speedMed)}，目前沒有明顯偏慢或過快的點班表。</div>`)
+    : `<div class="rpt-empty">近 30 天還沒有存到耗時的紀錄。「耗時秒」是後端 v13 起才寫的，之前點的班沒有這個數字。</div>`;
+  const spdTbl=A.timedN?tbl(
+    [{h:'點班表'},{h:'次數',num:1},{h:'項數',num:1},{h:'每項',num:1},{h:'中位數',num:1},{h:'判定'}],
+    A.speed.slice(0,10).map(x=>[esc(x.name)+sub('最快 '+fmtDur(x.min)+' · 最慢 '+fmtDur(x.max)),x.n,n0(x.items),(x.perItem?x.perItem+'s':'—'),fmtDur(x.med),
+      x.slow?tag('tag-warn','⏱ 偏慢'):(x.fast?tag('tag-bad','⚡ 過快'):tag('tag-ok','正常'))])
+  ):'';
 
-  const ppl=Object.keys(A.byPerson).sort((a,b)=>A.byPerson[b].n-A.byPerson[a].n).slice(0,8)
-    .map(function(n){const p=A.byPerson[n];
-      const avg=p.n?Math.round(p.sec/p.n):0;
-      return li(esc(n)+`<div style="font-size:11.5px;color:var(--ink-soft)">${p.n} 次 · 異常 ${p.bad} · 補點 ${p.late}</div>`,
-        avg?fmtDur(avg):'—');}).join('')||'<div style="font-size:13px;color:var(--ink-soft);padding:8px 2px">近 30 天尚無點班紀錄</div>';
+  /* 👤 人員 */
+  const pplRows=Object.keys(A.byPerson).sort((a,b)=>A.byPerson[b].n-A.byPerson[a].n).slice(0,8)
+    .map(n=>{const p=A.byPerson[n];const avg=p.n?Math.round(p.sec/p.n):0;
+      return [esc(n),p.n,avg?fmtDur(avg):'—',p.bad?`<span style="color:var(--warn);font-weight:800">${p.bad}</span>`:'0',p.late||0];});
+  const ppl=tbl([{h:'姓名'},{h:'點班次數',num:1},{h:'平均耗時',num:1},{h:'異常',num:1},{h:'補點',num:1}],pplRows,'近 30 天尚無點班紀錄');
+
+  /* 🔧 異常 TOP */
+  const itemRows=Object.keys(A.byItem).sort((a,b)=>A.byItem[b].n-A.byItem[a].n).slice(0,8)
+    .map(k=>[esc(k),A.byItem[k].n,esc(Object.keys(A.byItem[k].reasons).slice(0,3).join('、'))||'—']);
+  const items=tbl([{h:'項目'},{h:'次數',num:1},{h:'主要原因'}],itemRows,'近 90 天無異常 🎉');
+
+  /* 📦 欠物 */
+  const oweRows=Object.keys(A.owe.byItem).sort((a,b)=>A.owe.byItem[b]-A.owe.byItem[a]).slice(0,6).map(k=>[esc(k),A.owe.byItem[k]]);
+  const owe=tbl([{h:'品項'},{h:'未結筆數',num:1}],oweRows,'目前無未結欠物 🎉');
+  const agedRows=A.owe.aged.slice(0,6).map(a=>[esc(a.item)+sub(esc(a.zone||'')),esc(a.names||'')||'—',`<span style="color:var(--bad);font-weight:800">${a.days}</span>`]);
+  const aged=tbl([{h:'品項／區域'},{h:'登記人'},{h:'天數',num:1}],agedRows,'無 🎉');
+
+  /* 🌡 冰箱 */
+  const frKv=kv([
+    ['應登錄班數（每台冰箱・每班一次）',A.fr.need+' 班'+(A.fr.pending?sub(`另有 ${A.fr.pending} 班進行中，不列入`):'')],
+    ['已登錄',okWarn(`${A.fr.got} 班（${A.fr.pct}%）`,A.fr.pct>=95)],
+    ['溫度超標（不在 2–8℃）',`<span style="color:${A.fr.bad.length?'var(--bad)':'inherit'};font-weight:800">${A.fr.bad.length} 筆</span>`],
+    ['高低溫填顛倒',`<span style="color:${A.fr.revd?'var(--warn)':'inherit'};font-weight:800">${A.fr.revd} 筆</span>`]]);
+  const frBad=A.fr.bad.length?`<div class="rpt-sub">超標明細（最近 5 筆）</div>`+tbl([{h:'冰箱'},{h:'日期・登錄人'},{h:'溫度',num:1}],
+      A.fr.bad.slice(-5).reverse().map(b=>[esc(b.unit),esc(b.date)+' · '+esc(b.by||''),`<span style="color:var(--bad)">${b.cur}℃</span>`])):'';
+  const frMiss=A.fr.miss.length?`<div class="rpt-sub">未登錄的格子（最近 6 個・共 ${A.fr.miss.length} 個）</div>`+tbl([{h:'冰箱'},{h:'日期'},{h:'班別'}],
+      A.fr.miss.slice(0,6).map(m=>[esc(m.unit),esc(m.date.slice(5)),`<span style="color:var(--warn);font-weight:800">${esc(m.shift)}</span>`]))
+    :`<div class="rpt-ok">✓ 沒有漏登錄</div>`;
+
+  /* 🫧 氧氣 */
+  const o2Kv=kv([
+    ['應登錄班數（每科別・每班一次）',A.o2.need+' 班'+(A.o2.pending?sub(`另有 ${A.o2.pending} 班進行中，不列入`):'')],
+    ['已登錄',okWarn(`${A.o2.got} 班（${A.o2.pct}%）`,A.o2.pct>=95)]]);
+  const o2Miss=A.o2.miss.length?`<div class="rpt-sub">未登錄的格子（最近 6 個・共 ${A.o2.miss.length} 個）</div>`+tbl([{h:'科別'},{h:'日期'},{h:'班別'}],
+      A.o2.miss.slice(0,6).map(m=>[esc(m.dept),esc(m.date.slice(5)),`<span style="color:var(--warn);font-weight:800">${esc(m.shift)}</span>`]))
+    :`<div class="rpt-ok">✓ 沒有漏登錄</div>`;
+  const o2By=Object.keys(A.o2.by).length?`<div class="rpt-sub">登錄人次 TOP</div>`+tbl([{h:'登錄人'},{h:'班數',num:1}],
+      Object.keys(A.o2.by).sort((a,b)=>A.o2.by[b]-A.o2.by[a]).slice(0,5).map(k=>[esc(k),A.o2.by[k]])):'';
+
+  /* 📍 儀器定位 */
+  const dev=kv([['可定位儀器',A.dev.loc+' 台'],['回報中',`<span style="color:var(--ok);font-weight:800">${A.dev.live} 台</span>`],
+    ['不在配置區（移位）',`<span style="color:${A.dev.moved?'var(--warn)':'inherit'};font-weight:800">${A.dev.moved} 台</span>`],
+    ['低電量',`<span style="color:${A.dev.low.length?'var(--warn)':'inherit'};font-weight:800">${A.dev.low.length} 台</span>`],
+    ['無訊號',`<span style="color:${A.dev.off.length?'var(--bad)':'inherit'};font-weight:800">${A.dev.off.length} 台</span>`]]);
 
   $app.innerHTML=`
   <div class="topbar"><div class="topbar-in" style="display:flex;justify-content:space-between;align-items:center">
     <div><div class="title">📊 營運分析</div><div class="sub">點班近 30 天 · 異常近 90 天</div></div>
     <button class="back" onclick="state.screen='adminHub';render()">返回</button></div></div>
   <div class="screen narrow">
-    <div class="card" style="padding:12px 14px;margin-bottom:12px;display:flex;gap:14px;flex-wrap:wrap;justify-content:space-around;text-align:center">
-      <div><div style="font-size:22px;font-weight:800">${A.L.length}</div><div style="font-size:11.5px;color:var(--ink-soft)">點班次數</div></div>
-      <div><div style="font-size:22px;font-weight:800;color:${A.dupN?'var(--warn)':'inherit'}">${A.dupN}</div><div style="font-size:11.5px;color:var(--ink-soft)">重複點班</div></div>
-      <div><div style="font-size:22px;font-weight:800">${A.owe.n}</div><div style="font-size:11.5px;color:var(--ink-soft)">未結欠物</div></div>
-      <div><div style="font-size:22px;font-weight:800;color:${A.fr.pct>=95?'inherit':'var(--warn)'}">${A.fr.pct}%</div><div style="font-size:11.5px;color:var(--ink-soft)">冰箱登錄率</div></div>
-      <div><div style="font-size:22px;font-weight:800;color:${A.o2.pct>=95?'inherit':'var(--warn)'}">${A.o2.pct}%</div><div style="font-size:11.5px;color:var(--ink-soft)">氧氣登錄率</div></div>
+    <div class="kpi" style="margin-bottom:14px">
+      <div><div class="v">${A.L.length}</div><div class="l">點班次數</div></div>
+      <div><div class="v" style="color:${A.dupN?'var(--warn)':'inherit'}">${A.dupN}</div><div class="l">重複點班</div></div>
+      <div><div class="v">${A.owe.n}</div><div class="l">未結欠物</div></div>
+      <div><div class="v" style="color:${A.fr.pct>=95?'inherit':'var(--warn)'}">${A.fr.pct}%</div><div class="l">冰箱登錄率</div></div>
+      <div><div class="v" style="color:${A.o2.pct>=95?'inherit':'var(--warn)'}">${A.o2.pct}%</div><div class="l">氧氣登錄率</div></div>
     </div>
-    ${card('⏱ 點班耗時（近30天・依點班表）',spd)}
+    ${card('⏱ 點班耗時（近30天・依點班表）',spdTbl,spdNote)}
     ${card('👤 人員（近30天・依點班次數）',ppl)}
-    ${card('🔧 器械／耗材異常 TOP（近90天）',
-      top(A.byItem,8,(k,v)=>li(esc(k)+`<div style="font-size:11.5px;color:var(--ink-soft)">${esc(Object.keys(v.reasons).slice(0,3).join('、'))}</div>`,v.n+' 次')))}
-    ${card('📦 欠物 TOP',top(A.owe.byItem,6,(k,v)=>li(esc(k),v+' 筆')))}
-    ${card('⏳ 逾 30 天未結欠物',
-      A.owe.aged.length?A.owe.aged.slice(0,6).map(a=>li(esc(a.item)+`<div style="font-size:11.5px;color:var(--ink-soft)">${esc(a.zone||'')} · ${esc(a.names||'')}</div>`,a.days+' 天')).join('')
-      :'<div style="font-size:13px;color:var(--ink-soft);padding:8px 2px">無 🎉</div>')}
-    ${card('🌡 藥品冰箱（近'+A.auxDays+'天）',
-      li('應登錄班數（每台冰箱・每班一次）',A.fr.need+' 班'+(A.fr.pending?`<div style="font-size:11.5px;color:var(--ink-soft)">另有 ${A.fr.pending} 班還沒結束，不列入</div>`:''))
-      +li('已登錄',`<span style="color:${A.fr.pct>=95?'inherit':'var(--warn)'}">${A.fr.got} 班（${A.fr.pct}%）</span>`)
-      +li('溫度超標（不在 2–8℃）',`<span style="color:${A.fr.bad.length?'var(--bad,#c0392b)':'inherit'}">${A.fr.bad.length} 筆</span>`)
-      +li('高低溫填顛倒',`<span style="color:${A.fr.revd?'var(--warn)':'inherit'}">${A.fr.revd} 筆</span>`)
-      +(A.fr.bad.length?('<div style="padding:8px 2px 2px;font-size:11.5px;color:var(--ink-soft)">超標明細（最近 5 筆）</div>'
-        +A.fr.bad.slice(-5).reverse().map(b=>li(esc(b.unit)+`<div style="font-size:11.5px;color:var(--ink-soft)">${esc(b.date)} · ${esc(b.by||'')}</div>`,
-          `<span style="color:var(--bad,#c0392b)">${b.cur}℃</span>`)).join('')):'')
-      +(A.fr.miss.length?('<div style="padding:8px 2px 2px;font-size:11.5px;color:var(--ink-soft)">未登錄的格子（最近 6 個 · 共 '+A.fr.miss.length+' 個）</div>'
-        +A.fr.miss.slice(0,6).map(m=>li(esc(m.unit),`<span style="color:var(--warn)">${esc(m.date.slice(5))} ${esc(m.shift)}</span>`)).join(''))
-        :'<div style="padding:8px 2px;font-size:13px;color:#1f7a43;font-weight:700">✓ 沒有漏登錄</div>'))}
-    ${card('🫧 氧氣桶（近'+A.auxDays+'天）',
-      li('應登錄班數（每科別・每班一次）',A.o2.need+' 班'+(A.o2.pending?`<div style="font-size:11.5px;color:var(--ink-soft)">另有 ${A.o2.pending} 班還沒結束，不列入</div>`:''))
-      +li('已登錄',`<span style="color:${A.o2.pct>=95?'inherit':'var(--warn)'}">${A.o2.got} 班（${A.o2.pct}%）</span>`)
-      +(A.o2.miss.length?('<div style="padding:8px 2px 2px;font-size:11.5px;color:var(--ink-soft)">未登錄的格子（最近 6 個 · 共 '+A.o2.miss.length+' 個）</div>'
-        +A.o2.miss.slice(0,6).map(m=>li(esc(m.dept),`<span style="color:var(--warn)">${esc(m.date.slice(5))} ${esc(m.shift)}</span>`)).join(''))
-        :'<div style="padding:8px 2px;font-size:13px;color:#1f7a43;font-weight:700">✓ 沒有漏登錄</div>')
-      +(Object.keys(A.o2.by).length?('<div style="padding:8px 2px 2px;font-size:11.5px;color:var(--ink-soft)">登錄人次 TOP</div>'
-        +Object.keys(A.o2.by).sort((a,b)=>A.o2.by[b]-A.o2.by[a]).slice(0,5).map(k=>li(esc(k),A.o2.by[k]+' 班')).join('')):''))}
-    ${card('📍 儀器定位',
-      li('可定位儀器',A.dev.loc+' 台')+li('回報中',A.dev.live+' 台')
-      +li('不在配置區（移位）',A.dev.moved+' 台')
-      +li('低電量',A.dev.low.length+' 台')+li('無訊號',A.dev.off.length+' 台'))}
+    ${card('🔧 器械／耗材異常 TOP（近90天）',items)}
+    ${card('📦 欠物',owe+`<div class="rpt-sub">逾 30 天未結</div>`+aged)}
+    ${card('🌡 藥品冰箱（近'+A.auxDays+'天）',frKv+frBad+frMiss)}
+    ${card('🫧 氧氣桶（近'+A.auxDays+'天）',o2Kv+o2Miss+o2By)}
+    ${card('📍 儀器定位',dev)}
     <button class="btn btn-primary btn-block" style="margin-top:14px" onclick="askAnalysis()">🤖 請 AI 解讀並給建議</button>
-    <div id="aiOut" class="card" style="margin-top:12px;white-space:pre-wrap;line-height:1.8;font-size:14px;${state.aiText?'':'display:none'}">${esc(state.aiText||'')}</div>
+    <div id="aiOut" class="ai-wrap" style="${state.aiText?'':'display:none'}">${state.aiText?aiHtml(state.aiText,state.aiAt):''}</div>
     <div style="font-size:11.5px;color:var(--ink-soft);margin-top:10px;line-height:1.8">
       ＊統計由程式即時計算。<br>
-      ＊登錄率的規則：<b>當班範圍內有完成即算完成</b>
-      （00-08＝大夜、08-16＝白班、16-24＝小夜）。<br>
-      ＊分母只算<b>已經結束的班</b>；還在進行或還沒開始的班不列入，
-      所以早上看不會因為晚上還沒點而變成低分。<br>
+      ＊登錄率的規則：<b>當班範圍內有完成即算完成</b>（00-08＝大夜、08-16＝白班、16-24＝小夜）。<br>
+      ＊分母只算<b>已經結束的班</b>；還在進行或還沒開始的班不列入。<br>
       ＊AI 只負責解讀數字並提出建議，不重算數據。</div>
   </div>`;
 }
+/* ★ b91：把 AI 回的文字排成「面向 → 條列」的卡片。
+   認得：「## 標題」「# 標題」「【標題】」「標題：」當段落標題；「- 」「• 」「1. 」當條列。
+   句子裡的【優先】【風險】【建議】會變成小標籤。完全認不出結構時退回純文字。 */
+function aiHtml(text,at){
+  const raw=String(text||'').replace(/\*\*/g,'').replace(/\r/g,'');
+  const lines=raw.split('\n').map(s=>s.trim()).filter(Boolean);
+  const secs=[]; let cur=null;
+  const isHead=s=>/^#{1,3}\s*\S/.test(s)||/^【[^】]{1,20}】$/.test(s)||/^[^\-•\d][^：:]{1,24}[：:]$/.test(s)||/^[一二三四五六七八九十]+[、.．]\s*\S{1,20}$/.test(s);
+  const cleanHead=s=>s.replace(/^#{1,3}\s*/,'').replace(/^【|】$/g,'').replace(/[：:]$/,'').replace(/^[一二三四五六七八九十]+[、.．]\s*/,'').trim();
+  const isLi=s=>/^([-•*‧]|\d+[.)、]|\(\d+\))\s*/.test(s);
+  const cleanLi=s=>s.replace(/^([-•*‧]|\d+[.)、]|\(\d+\))\s*/,'');
+  lines.forEach(s=>{
+    if(isHead(s)){cur={h:cleanHead(s),li:[],p:[]};secs.push(cur);return;}
+    if(!cur){cur={h:'',li:[],p:[]};secs.push(cur);}
+    if(isLi(s))cur.li.push(cleanLi(s)); else cur.p.push(s);
+  });
+  const deco=s=>esc(s)
+    .replace(/【優先】/g,'<span class="pri pri-bad">優先</span>')
+    .replace(/【風險】/g,'<span class="pri pri-warn">風險</span>')
+    .replace(/【建議】/g,'<span class="pri pri-ok">建議</span>')
+    .replace(/【(觀察|現況)】/g,'<span class="pri pri-info">$1</span>');
+  const ICON={'人員':'👤','耗材':'🧰','器械':'🔧','儀器':'📍','冰箱':'🌡','氧氣':'🫧','輔助':'📋','整體':'📌','總結':'📌','優先':'🚩'};
+  const icon=h=>{for(const k in ICON)if(h.indexOf(k)>=0)return ICON[k]+' ';return '';};
+  const structured=secs.some(x=>x.h)&&secs.some(x=>x.li.length);
+  const head=`<div class="ai-h"><span>🤖 AI 解讀與建議</span><span class="meta">${at?esc(at):''}</span></div>`;
+  if(!structured) return head+`<div class="card ai-raw">${esc(raw)}</div>`;
+  return head+secs.map(x=>`<div class="ai-sec">${x.h?`<h4>${icon(x.h)}${esc(x.h)}</h4>`:''}
+    ${x.p.length?`<p class="ai-p">${x.p.map(deco).join('<br>')}</p>`:''}
+    ${x.li.length?`<ul>${x.li.map(l=>`<li>${deco(l)}</li>`).join('')}</ul>`:''}</div>`).join('');
+}
 async function askAnalysis(){
   const box=document.getElementById('aiOut');
-  box.style.display=''; box.textContent='AI 分析中…';
+  box.style.display=''; box.innerHTML='<div class="ai-h"><span>🤖 AI 解讀與建議</span></div><div class="card ai-raw" style="color:var(--ink-soft)">AI 分析中…</div>';
   const A=analytics();
   const brief={
     期間:'點班近30天／異常近90天',
     點班次數:A.L.length, 重複點班組數:A.dupN,
-    /* ★ 數字都由程式算好，AI 只負責解讀「為什麼這幾張偏慢／過快、可以怎麼改」，
-       不要它重算 —— AI 算數字既慢又不可靠。 */
     點班耗時:{ 全站中位數秒:A.speedMed, 有耗時資料筆數:A.timedN,
       判定規則:'偏慢＝該表中位數 > 全站中位數×2 且樣本≥5；過快＝中位數 < 品項數×2 秒',
-      值得追蹤:A.watch.map(x=>({點班表:x.name,中位數秒:x.med,每項秒:x.perItem,
-        品項數:x.items,次數:x.n,判定:x.slow?'偏慢':'過快'})),
-      各表:A.speed.slice(0,12).map(x=>({點班表:x.name,中位數秒:x.med,每項秒:x.perItem,
-        品項數:x.items,次數:x.n,最快秒:x.min,最慢秒:x.max})) },
+      值得追蹤:A.watch.map(x=>({點班表:x.name,中位數秒:x.med,每項秒:x.perItem,品項數:x.items,次數:x.n,判定:x.slow?'偏慢':'過快'})),
+      各表:A.speed.slice(0,12).map(x=>({點班表:x.name,中位數秒:x.med,每項秒:x.perItem,品項數:x.items,次數:x.n,最快秒:x.min,最慢秒:x.max})) },
     人員:Object.keys(A.byPerson).slice(0,10).map(n=>({姓名:n,次數:A.byPerson[n].n,
       平均耗時秒:A.byPerson[n].n?Math.round(A.byPerson[n].sec/A.byPerson[n].n):0,
       異常數:A.byPerson[n].bad, 補點次數:A.byPerson[n].late})),
@@ -5562,19 +5630,24 @@ async function askAnalysis(){
     儀器:{可定位:A.dev.loc,回報中:A.dev.live,移位:A.dev.moved,低電量:A.dev.low.length,無訊號:A.dev.off.length},
     冰箱:{期間天數:A.auxDays,規則:'當班範圍內完成即可，未結束的班不列入分母',
           應登錄班數:A.fr.need,已登錄:A.fr.got,登錄率:A.fr.pct+'%',
-          超標筆數:A.fr.bad.length,高低溫顛倒:A.fr.revd,未登錄班數:A.fr.miss.length,
-          未登錄範例:A.fr.miss.slice(0,6)},
-    氧氣:{應登錄班數:A.o2.need,已登錄:A.o2.got,登錄率:A.o2.pct+'%',
-          未登錄班數:A.o2.miss.length,未登錄範例:A.o2.miss.slice(0,6)}
+          超標筆數:A.fr.bad.length,高低溫顛倒:A.fr.revd,未登錄班數:A.fr.miss.length,未登錄範例:A.fr.miss.slice(0,6)},
+    氧氣:{應登錄班數:A.o2.need,已登錄:A.o2.got,登錄率:A.o2.pct+'%',未登錄班數:A.o2.miss.length,未登錄範例:A.o2.miss.slice(0,6)}
   };
   try{
     const t=await askAI('analysis',{brief:brief,
-      ask:'你是急診護理管理顧問。請就以下四個面向各給 2-3 點具體觀察與可執行建議：'
-        +'人員管理、耗材管理、器械管理、儀器管理，以及輔助單張（藥品冰箱溫度、氧氣桶）的登錄遵從度。'
-        +'請直接引用數字支持論點，指出風險與優先處理順序。'
-        +'用繁體中文、條列、每點一到兩句，不要客套話。以下是統計數據：'});
+      ask:'你是急診護理管理顧問。請嚴格依下面格式輸出，純文字、不要用 Markdown 粗體或表格：\n'
+        +'## 整體重點\n- （一到兩句總評，點出最需要處理的 1 件事）\n'
+        +'## 人員管理\n- 【優先】…\n- …\n'
+        +'## 耗材管理\n- …\n'
+        +'## 器械管理\n- …\n'
+        +'## 儀器管理\n- …\n'
+        +'## 輔助單張（藥品冰箱・氧氣桶）\n- …\n'
+        +'規則：每個面向 2–3 點；每點一到兩句；每一點都要引用上面的數字；'
+        +'最該先處理的那一點開頭加【優先】，屬於風險提醒的加【風險】，純建議的加【建議】；'
+        +'不要客套話、不要重算數字。以下是統計數據：'});
     state.aiText=t||'（AI 沒有回傳內容）';
-  }catch(e){ state.aiText='AI 分析失敗：'+String(e&&e.message||e)+'\n（統計數字仍可直接參考上方）'; }
+    state.aiAt=tpeDTLocal().replace('T',' ').slice(0,16);
+  }catch(e){ state.aiText='AI 分析失敗：'+String(e&&e.message||e)+'\n（統計數字仍可直接參考上方）'; state.aiAt=''; }
   if(state.screen==='analytics')render();
 }
 
