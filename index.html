@@ -1160,7 +1160,7 @@ async function loadBundle(spec,opts){
 }
 
 const EXPECT_API_VER='2026-10-10-v37';   // 後端應有的版本（?diag=1 可查）
-const APP_VER='2026-11-30-b91';
+const APP_VER='2026-11-30-b92';
 
 const CAISHI_LEAD_IDS = [];   // 預設財管組長（留空即可，正式由 HN 在 App 內設定）
 const CAISHI_IDS      = [];   // 預設財管組負責人（同上）
@@ -1989,9 +1989,83 @@ function rcDefaultDate(){
 }
 function rcIsNightAhead(){ return rcDefaultDate()!==todayISO(); }
 function minRcDate(){const n=tpeDate();
-  if(isLeaderUser())return new Date(n.getFullYear(),n.getMonth()-1,1);  // 護理長/副護理長:上月1號起(更寬,可跨月)
-  const b=new Date(n.getFullYear(),n.getMonth(),n.getDate());b.setDate(b.getDate()-14);
-  return b;}                                                            // 一般人員:往回14天(可跨月,不受月份限制)
+  let b;
+  if(isLeaderUser()) b=new Date(n.getFullYear(),n.getMonth()-1,1);      // 護理長/副護理長:上月1號起(更寬,可跨月)
+  else { b=new Date(n.getFullYear(),n.getMonth(),n.getDate()); b.setDate(b.getDate()-14); }  // 一般人員:往回14天
+  /* ★ b92：護理長在管理中心「開放補點」後，所有人都可以補到開放的起始日（到期自動收回） */
+  const bo=backfillOpen(); if(bo){ const f=parseISO(bo.from); if(f&&f<b) b=f; }
+  return b;}
+/* ===== b92：系統設定（後端 settings 分頁：鍵／值／設定人／員編／時間；值為 JSON 文字） ===== */
+let SETTINGS={}, SETTINGS_AT=0;
+async function loadSettings(pre){
+  if(!API_URL&&!pre) return;
+  try{
+    const a=pre||await getJSON('table=settings');
+    if(!Array.isArray(a)) return;
+    const m={};
+    a.forEach(function(o){ const k=String(o['鍵']||o.key||'').trim(); if(!k) return;
+      let v=o['值']!==undefined?o['值']:o.value; try{ v=JSON.parse(String(v||'')); }catch(e){}
+      m[k]={ value:v, by:String(o['設定人']||o.by||''), byId:String(o['員編']||o.byId||''), at:String(o['時間']||o.at||'') }; });
+    SETTINGS=m; SETTINGS_AT=Date.now();
+  }catch(e){ /* 後端還沒有 settings 分頁 → 維持預設（不開放） */ }
+}
+// 開放補點：{from:'YYYY-MM-DD', until:'YYYY-MM-DD', on:true}；今天超過 until 就自動失效
+function backfillOpen(){
+  const r=SETTINGS&&SETTINGS.backfill_open; const v=r&&r.value;
+  if(!v||!v.on||!v.from||!v.until) return null;
+  const today=todayISO(); if(today>v.until) return null;
+  return { from:String(v.from), until:String(v.until), by:r.by, at:r.at };
+}
+function openBackfillAdmin(){ state.screen='backfillAdmin'; render(); loadSettings().then(function(){ if(state.screen==='backfillAdmin') render(); }); }
+function renderBackfillAdmin(){
+  const bo=backfillOpen(), n=tpeDate();
+  const defFrom=fmtISO(new Date(n.getFullYear(),n.getMonth()-1,1));
+  const d7=new Date(n); d7.setDate(d7.getDate()+7); const defUntil=fmtISO(d7);
+  const status=bo
+    ? `<div class="card" style="padding:14px;border-color:var(--ok)"><div style="font-weight:800;color:var(--ok)">● 開放中</div>
+        <div style="margin-top:6px;font-size:14px">所有人員可補 <b>${esc(bo.from)}</b> 起的點班，開放到 <b>${esc(bo.until)}</b> 為止（到期自動關閉）。</div>
+        <div style="font-size:12px;color:var(--ink-soft);margin-top:4px">設定人：${esc(bo.by||'—')} · ${esc(bo.at||'')}</div></div>`
+    : `<div class="card" style="padding:14px"><div style="font-weight:800;color:var(--ink-soft)">○ 未開放</div>
+        <div style="margin-top:6px;font-size:14px">一般人員目前只能補今天與往回 14 天；護理長／副護理長可補上月 1 號起。</div></div>`;
+  $app.innerHTML=`
+  <div class="topbar"><div class="topbar-in" style="display:flex;justify-content:space-between;align-items:center">
+    <div><div class="title">📆 開放補點</div><div class="sub">讓人員補超過 14 天的點班</div></div>
+    <button class="back" onclick="state.screen='adminHub';render()">返回</button></div></div>
+  <div class="screen narrow">
+    ${status}
+    <div class="card" style="padding:14px;margin-top:12px">
+      <div style="font-weight:800;margin-bottom:8px">${bo?'修改開放範圍':'設定開放範圍'}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <label style="font-size:13px">可補 <input type="date" id="bo_from" value="${bo?esc(bo.from):defFrom}" max="${todayISO()}" style="padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;font-family:inherit;background:var(--card);color:var(--ink)"> 起</label>
+        <label style="font-size:13px">開放到 <input type="date" id="bo_until" value="${bo?esc(bo.until):defUntil}" min="${todayISO()}" style="padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;font-family:inherit;background:var(--card);color:var(--ink)"> 止</label>
+      </div>
+      <div style="font-size:12px;color:var(--ink-soft);margin-top:8px;line-height:1.6">
+        ＊開放期間所有人的日期選擇器都會放寬到「可補起日」；超過「開放到」那天自動恢復 14 天。<br>
+        ＊補的紀錄照常標示「補點」，並記錄是誰開放的。</div>
+      <div style="display:flex;gap:10px;margin-top:12px">
+        <button class="btn btn-primary" style="flex:1" onclick="setBackfill(true)">${bo?'更新':'開放'}</button>
+        ${bo?`<button class="btn btn-ghost" style="flex:1" onclick="setBackfill(false)">立即關閉</button>`:''}
+      </div>
+    </div>
+  </div>`;
+}
+async function setBackfill(on){
+  if(!isLeaderUser()){ alert('只有護理長／副護理長可以設定'); return; }
+  const from=(document.getElementById('bo_from')||{}).value||'', until=(document.getElementById('bo_until')||{}).value||'';
+  if(on){
+    if(!from||!until){ alert('請選「可補起日」與「開放到」'); return; }
+    if(from>todayISO()){ alert('可補起日不能晚於今天'); return; }
+    if(until<todayISO()){ alert('「開放到」不能早於今天'); return; }
+    if(!confirm('開放所有人員補 '+from+' 起的點班，到 '+until+' 為止？')) return;
+  } else if(!confirm('立即關閉開放補點？（人員回到只能補 14 天內）')) return;
+  const value={ on:!!on, from:on?from:'', until:on?until:'' };
+  const r=await owedWrite('setting_set',{ key:'backfill_open', value:JSON.stringify(value),
+    by:state.user?state.user.name:'', byId:state.user?state.user.id:'', at:tpeDTLocal().replace('T',' ') });
+  if(!r||!r.ok){
+    alert('沒有存進後端：'+(r&&r.error||'')+(r&&r.old?'\n（後端需更新到支援 setting_set 的版本）':'')); return; }
+  SETTINGS.backfill_open={ value:value, by:state.user?state.user.name:'', byId:state.user?state.user.id:'', at:tpeDTLocal().replace('T',' ') };
+  toast(on?'已開放補點':'已關閉開放補點'); render();
+}
 function rebindForDate(){
   state.todayBind={status:'loading'};
   if(state.screen==='home')renderHome();
@@ -2060,7 +2134,9 @@ function rcDatePicker(){
   const auto=(cur>today&&rcIsNightAhead());
   const hint=auto
     ? ('現在 '+tpeHM()+'，大夜班算 '+cur.slice(5).replace('-','/')+' 這一天（跟半夜點班的人一致）')
-    : (isLeaderUser()?'護理長可補上月 1 號起任一天':'可補今天與往回 14 天（可跨月）；更早需護理長/副護理長開啟');
+    : (function(){ const bo=backfillOpen();
+        if(bo&&!isLeaderUser()) return '護理長已開放補點：可補 '+bo.from.slice(5).replace('-','/')+' 起（開放至 '+bo.until.slice(5).replace('-','/')+'）';
+        return isLeaderUser()?'護理長可補上月 1 號起任一天（管理中心可開放給全員）':'可補今天與往回 14 天（可跨月）；更早需護理長在管理中心開放'; })();
   return `<div class="card" style="padding:14px">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
       <div style="font-weight:800;font-size:15px">📆 ${esc(tag)}</div>
@@ -2775,7 +2851,7 @@ function render(){
     seal:renderSeal,sealOpen:renderSealOpen,sealClose:renderSealClose,printWeek:renderPrintWeek,
     itemCheck:renderItemCheck,netDiag:renderNetDiag,cartAudit:renderCartAudit,
     sealExpiry:renderSealExpiry,maint:renderMaint,maintHub:renderMaintHub,
-    missReport:renderMissReport,failLog:renderFailLog}[state.screen]||renderLogin)();
+    missReport:renderMissReport,failLog:renderFailLog,backfillAdmin:renderBackfillAdmin}[state.screen]||renderLogin)();
   /* ★ 畫面切換到「會顯示完成度」的頁面 → 立刻同步一次（見 syncNow 的說明）。
      放在畫面畫完之後：先讓人看到東西，再去抓最新的，抓完會自己再 render 一次。 */
   /* ★ 包 try/catch：這個掛勾在 render() 裡，而 render() 是全站每一個動作都會呼叫的。
@@ -4157,6 +4233,7 @@ function openAdminHub(){
   loadBundle([['rollcall_log',30],['rollcall_issue',90],['owed'],['item_report']]).then(function(){
     if(state.screen==='adminHub')render();
   });
+  loadSettings().then(function(){ if(state.screen==='adminHub')render(); });
 }
 function renderAdminHub(){
   /* ★ b91：icoSplit 用 Array.from 切，📊👤📍 這類雙字元 emoji 才不會被切成一半變 � */
@@ -4187,6 +4264,7 @@ function renderAdminHub(){
   if(can('items.edit'))mg.push(b('點班項目管理','openItemsAdmin()',ITEM_REPORTS.length?ITEM_REPORTS.length+' 則待處理':''));
   if(can('perm.manage'))mg.push(b('權限設定（財管組・見證資格）','openPermAdmin()'));
   if(can('owed.monthly'))mg.push(b('欠物本 · 每月清點統計','openOwedMonthly()'));
+  if(isLeaderUser())mg.push(b('📆 開放補點（讓人員補超過 14 天）','openBackfillAdmin()',backfillOpen()?'開放中':''));
   if(mg.length)secs.push(g('⚙ 設定與管理',mg));
   secs.push(g('📍 儀器',[ b('全部儀器定位',"openMap('全部儀器')") ]));
   $app.innerHTML=`
@@ -9106,6 +9184,8 @@ let BOOT_MS1=0, BOOT_MS2=0;
   const t1=Date.now();
   loadBundle(BOOT_WAVE2).then(function(){
     BOOT_MS2=Date.now()-t1; LOCATOR_LOADED=true; render();   // ★ 開機已載 devices/rtls，點 📍 不用再等
+    /* ★ b92：系統設定（開放補點）另外一小筆抓，後端沒有 settings 分頁也不影響其他資料 */
+    loadSettings().then(function(){ if(backfillOpen()&&state.screen==='home') render(); });
   }).catch(function(e){ console.warn('第二波讀取失敗',e); });
 })();
 /* devices／rtls 只有定位畫面要用，改成「進那一頁才抓，而且只抓一次」。
