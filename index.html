@@ -1159,8 +1159,8 @@ async function loadBundle(spec,opts){
   }
 }
 
-const EXPECT_API_VER='2026-10-10-v37';   // 後端應有的版本（?diag=1 可查）
-const APP_VER='2026-11-30-b92';
+const EXPECT_API_VER='2026-12-03-v38';   // 後端應有的版本（?diag=1 可查）
+const APP_VER='2026-12-03-b93';
 
 const CAISHI_LEAD_IDS = [];   // 預設財管組長（留空即可，正式由 HN 在 App 內設定）
 const CAISHI_IDS      = [];   // 預設財管組負責人（同上）
@@ -2851,7 +2851,7 @@ function render(){
     seal:renderSeal,sealOpen:renderSealOpen,sealClose:renderSealClose,printWeek:renderPrintWeek,
     itemCheck:renderItemCheck,netDiag:renderNetDiag,cartAudit:renderCartAudit,
     sealExpiry:renderSealExpiry,maint:renderMaint,maintHub:renderMaintHub,
-    missReport:renderMissReport,failLog:renderFailLog,backfillAdmin:renderBackfillAdmin}[state.screen]||renderLogin)();
+    missReport:renderMissReport,failLog:renderFailLog,backfillAdmin:renderBackfillAdmin,repairAdmin:renderRepairAdmin}[state.screen]||renderLogin)();
   /* ★ 畫面切換到「會顯示完成度」的頁面 → 立刻同步一次（見 syncNow 的說明）。
      放在畫面畫完之後：先讓人看到東西，再去抓最新的，抓完會自己再 render 一次。 */
   /* ★ 包 try/catch：這個掛勾在 render() 裡，而 render() 是全站每一個動作都會呼叫的。
@@ -4265,6 +4265,7 @@ function renderAdminHub(){
   if(can('perm.manage'))mg.push(b('權限設定（財管組・見證資格）','openPermAdmin()'));
   if(can('owed.monthly'))mg.push(b('欠物本 · 每月清點統計','openOwedMonthly()'));
   if(isLeaderUser())mg.push(b('📆 開放補點（讓人員補超過 14 天）','openBackfillAdmin()',backfillOpen()?'開放中':''));
+  if(isLeaderUser())mg.push(b('🏥 院內維修單（API 對接設定）','openRepairAdmin()',repairEnabled()?(repairCfg().dry_run?'模擬中':'已開通'):'未開通'));
   if(mg.length)secs.push(g('⚙ 設定與管理',mg));
   secs.push(g('📍 儀器',[ b('全部儀器定位',"openMap('全部儀器')") ]));
   $app.innerHTML=`
@@ -8692,6 +8693,88 @@ async function maintToRepair(devId){
   alert('已開立請修單，財管組長與管理中心看得到。');
 }
 
+/* ===== b93：院內維修單（資訊室 SetApplication API）=====
+   設定存在後端 settings 的 repair_cfg（護理長在管理中心填）；沒開通時按鈕不出現。
+   送單人＝實際發現異常的人（登入者員編），院內單子上才對得到人。 */
+function repairCfg(){ const r=SETTINGS&&SETTINGS.repair_cfg; const v=r&&r.value; return (v&&typeof v==='object')?v:{}; }
+function repairEnabled(){ return !!repairCfg().enabled; }
+async function maintToHospital(devId){
+  const d=curRcDate(), sh=effShift(), rec=maintOf(d,sh,devId), dev=defibById(devId);
+  if(!rec||!dev)return;
+  if(!repairEnabled()){ alert('院內維修單尚未開通（等資訊室回覆代碼後由護理長開啟）。'); return; }
+  const badList=MAINT_FIELDS.filter(f=>rec.f[f.k]==='異常').map(f=>f.label);
+  if(!badList.length){ alert('這張卡沒有異常項目，不需要送單。'); return; }
+  const cfg=repairCfg();
+  if(!confirm((cfg.dry_run?'【模擬】不會真的送到院內。\n\n':'')+'要把「'+dev.name+'」的異常送到院內維修系統（醫工）嗎？\n\n異常項目：'+badList.join('、')
+    +'\n備註：'+(rec.note||'（無）')+'\n送單人：'+(state.user?state.user.name+'（'+state.user.id+'）':''))) return;
+  toast('送單中…');
+  const r=await owedWrite('repair_submit',{ devId:dev.id, asset:dev.asset, asset2:dev.asset2, devName:dev.name, zone:dev.zone,
+    items:badList, note:rec.note||'', by:state.user?state.user.name:'', byId:state.user?state.user.id:'',
+    at:tpeDTLocal().replace('T',' '), date:d, shift:sh, maintId:rec.id||'' });
+  if(!(r&&r.ok)){
+    if(r&&r.error==='repair_off'){ alert(r.msg||'院內維修單尚未開通'); loadSettings().then(render); return; }
+    alert('院內維修單沒有送成功：'+((r&&r.error)||'連線失敗')+'\n\n可以先按「開請修單」留在點班系統，再手動到院內 EIP 填。'); return; }
+  alert(r.dry_run?('【模擬】後端已組好送單內容（記在 repairs 分頁），沒有送到院內。\n\n'+JSON.stringify(r.sent,null,1).slice(0,600))
+       :('已送到院內維修系統（醫工）。\n點班系統紀錄 '+(r.id||'')+'\n院內 API 不回單號，請到 EIP 維修查詢確認。'));
+}
+function openRepairAdmin(){ state.screen='repairAdmin'; render(); loadSettings().then(function(){ if(state.screen==='repairAdmin') render(); }); }
+function renderRepairAdmin(){
+  const c=Object.assign({ enabled:false, dry_run:false, url:'', v_type:'', priority:'', location:'', storey:'', placement:'急診', tel:'', item_mode:'new', chk_call:'N' }, repairCfg());
+  const r=SETTINGS&&SETTINGS.repair_cfg;
+  const inp=function(id,label,val,ph,hint){ return `<label style="display:block;font-size:13px;margin-top:10px">${label}
+      <input id="${id}" value="${esc(val||'')}" placeholder="${esc(ph||'')}" style="display:block;width:100%;margin-top:4px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:14px">
+      ${hint?`<div style="font-size:11.5px;color:var(--ink-soft);margin-top:3px">${hint}</div>`:''}</label>`; };
+  $app.innerHTML=`
+  <div class="topbar"><div class="topbar-in" style="display:flex;justify-content:space-between;align-items:center">
+    <div><div class="title">🏥 院內維修單</div><div class="sub">保養卡異常 → 直接送院內維修 API（醫工 3131）</div></div>
+    <button class="back" onclick="state.screen='adminHub';render()">返回</button></div></div>
+  <div class="screen narrow">
+    <div class="card" style="padding:14px;border-color:${c.enabled?'var(--ok)':'var(--line)'}">
+      <div style="font-weight:800;color:${c.enabled?'var(--ok)':'var(--ink-soft)'}">${c.enabled?(c.dry_run?'● 模擬中（不會真的送）':'● 已開通'):'○ 未開通'}</div>
+      <div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">${r?('設定人：'+esc(r.by||'—')+' · '+esc(r.at||'')):'尚未設定過'}</div>
+      <div style="font-size:12.5px;margin-top:6px;line-height:1.6">未開通時保養卡上不會出現「送院內維修單」按鈕，人員照舊用「開請修單」。<br>
+        下面四個欄位（類別代碼、優先順序、位置、分機）要等資訊室回覆才填得對；填錯會送出一張內容不對的單，所以沒填好請先用「模擬」。</div>
+    </div>
+    <div class="card" style="padding:14px;margin-top:12px">
+      <label style="font-size:14px;font-weight:700;display:flex;gap:8px;align-items:center"><input type="checkbox" id="rp_enabled" ${c.enabled?'checked':''}> 開通（保養卡出現「送院內維修單」）</label>
+      <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="rp_dry" ${c.dry_run?'checked':''}> 模擬：只在後端 repairs 分頁記下要送的內容，不真的送到院內</label>
+      ${inp('rp_vtype','類別 v_type（資訊室給的代碼）',c.v_type,'待資訊室回覆')}
+      ${inp('rp_priority','優先順序 priority（代碼）',c.priority,'待資訊室回覆')}
+      ${inp('rp_location','位置 location（一定要含「/」）',c.location,'例：A/A棟','院內規定非空就要有「/」')}
+      ${inp('rp_storey','樓層 storey',c.storey,'例：1F')}
+      ${inp('rp_placement','placement',c.placement,'急診')}
+      ${inp('rp_tel','聯絡分機 TEL',c.tel,'急診分機')}
+      <label style="display:block;font-size:13px;margin-top:10px">item_id 用哪個編號
+        <select id="rp_mode" style="display:block;width:100%;margin-top:4px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:14px">
+          <option value="new" ${c.item_mode!=='old'?'selected':''}>新編號（34030101-000074）</option>
+          <option value="old" ${c.item_mode==='old'?'selected':''}>舊財產碼（8002291）</option></select></label>
+      ${inp('rp_url','API 網址（留空＝正式 weba.cych.org.tw）',c.url,'','測試機才需要填')}
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <button class="btn btn-primary" style="flex:1" onclick="saveRepairCfg()">儲存設定</button>
+      </div>
+    </div>
+    <div class="card" style="padding:14px;margin-top:12px;font-size:12.5px;color:var(--ink-soft);line-height:1.7">
+      <b style="color:var(--ink)">連線測試</b>：到 Apps Script 編輯器選 <code>repairProbe</code> 執行 → 看執行記錄。它故意送壞 JSON，院內會回 400（不會建單）；回 400 就代表雲端打得到院內。</div>
+  </div>`;
+}
+async function saveRepairCfg(){
+  if(!isLeaderUser()){ alert('只有護理長／副護理長可以設定'); return; }
+  const g=function(id){ const el=document.getElementById(id); return el?String(el.value||'').trim():''; };
+  const cfg=Object.assign({}, repairCfg(), {
+    enabled:!!document.getElementById('rp_enabled').checked, dry_run:!!document.getElementById('rp_dry').checked,
+    v_type:g('rp_vtype'), priority:g('rp_priority'), location:g('rp_location'), storey:g('rp_storey'),
+    placement:g('rp_placement'), tel:g('rp_tel'), item_mode:g('rp_mode')||'new', url:g('rp_url') });
+  if(cfg.location&&cfg.location.indexOf('/')<0){ alert('位置 location 一定要含「/」（例：A/A棟）'); return; }
+  if(cfg.enabled&&!cfg.dry_run&&(!cfg.v_type||!cfg.priority)){
+    if(!confirm('類別代碼或優先順序還是空的，院內可能會退單或建出不對的單。\n\n確定要「真的開通」？（建議先勾模擬）')) return; }
+  const now=tpeDTLocal().replace('T',' ');
+  const r=await owedWrite('setting_set',{ key:'repair_cfg', value:JSON.stringify(cfg),
+    by:state.user?state.user.name:'', byId:state.user?state.user.id:'', at:now });
+  if(!r||!r.ok){ alert('沒有存進後端：'+(r&&r.error||'')+'\n（後端要更新到 '+EXPECT_API_VER+'）'); return; }
+  SETTINGS.repair_cfg={ value:cfg, by:state.user?state.user.name:'', byId:state.user?state.user.id:'', at:now };
+  toast('已儲存'); render();
+}
+
 /* ★★ 這一塊才是重點：「等一下上院內網路要打什麼」。
    全部正常 → 只有一句話（因為院內 7 項預設就是正常，他真的只要按完成）。
    有異常／不適用 → 才列出是哪一項、要打什麼備註。 */
@@ -9055,6 +9138,7 @@ function renderMaint(){
         <div style="font-size:13px;color:var(--bad,#E03131)">異常：${esc(MAINT_FIELDS.filter(f=>r.f[f.k]==='異常').map(f=>f.label).join('、'))}</div>
         <div style="font-size:12.5px;color:var(--ink-soft);margin-top:3px">備註：${esc(r.note||'（未填）')}</div>
         <button class="btn btn-ghost" style="margin-top:8px;padding:7px 12px;font-size:12.5px" onclick="maintToRepair('${x.id}')">🔧 開請修單</button>
+        ${repairEnabled()?`<button class="btn btn-primary" style="margin-top:8px;margin-left:6px;padding:7px 12px;font-size:12.5px" onclick="maintToHospital('${x.id}')">🏥 送院內維修單${repairCfg().dry_run?'（模擬）':''}</button>`:''}
       </div>`:''}
     </div>`;
   }).join('');
